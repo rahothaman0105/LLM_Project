@@ -51,47 +51,38 @@ HEADER_KNOWLEDGE_BASE = {
             "internal temp", "inbuilt temp", "chip temp", "builtin temp",
             "on-board temp", "internal temperature", "chip temperature",
         ],
-        "name": "Internal Chip Temp Sensor Hardware Spec",
-        "header": "No external header needed (uses AVR registers on AVR, or temperatureRead() on ESP32).",
-        "pins": "Internal silicon ADC Channel 8 (no external pin wiring needed).",
+        "name": "Internal Chip Temp Sensor",
+        "pins": "On-chip ADC Channel 8 (ATmega328P) / On-chip thermal sensor (ESP32), no external wiring.",
         "hardware_spec": (
-            "ATmega328P Register Rules: Set ADMUX = _BV(REFS1) | _BV(REFS0) | _BV(MUX3); (1.1V ref + channel 8). "
-            "Wait 10ms, start conversion with ADCSRA |= _BV(ADSC);, poll while (bit_is_set(ADCSRA, ADSC));, "
-            "read 10-bit ADCW register, and convert to Celsius using (raw - 324.31) / 1.22. Do NOT use REFSE.\n"
-            "ESP32 Rule: Call built-in temperatureRead() inside loop()."
+            "ATmega328P datasheet: uses internal 1.1V bandgap voltage reference (REFS1, REFS0) "
+            "and ADC channel 8 (MUX3) on ADMUX; 10-bit ADC output in ADCW (ADSC bit in ADCSRA); "
+            "typical linear calibration offset 324.31 and slope 1.22. "
+            "ESP32: exposes on-chip temperature via temperatureRead()."
         ),
     },
     "blink_led": {
         "keywords": ["blink", "led blink", "internal led", "pin 13", "builtin led", "built-in led"],
-        "name": "Built-in LED Hardware Spec",
-        "header": "Standard Arduino core (no external library).",
-        "pins": "LED_BUILTIN (Pin 13 on Uno/Nano/Mega, GPIO 2 on ESP32).",
-        "hardware_spec": "Configure LED_BUILTIN as OUTPUT in setup(), toggle HIGH/LOW with digitalWrite() and delay() in loop().",
+        "name": "On-board Status LED",
+        "pins": "LED_BUILTIN (Pin 13 on Uno/Nano/Mega, GPIO 2 on ESP32), active-HIGH.",
+        "hardware_spec": "On-board LED wired through a series current-limiting resistor to a digital output pin.",
     },
     "oled_display": {
         "keywords": ["oled", "ssd1306", "display", "screen", "i2c display"],
-        "name": "SSD1306 OLED (I2C) Spec",
-        "header": "#include <Wire.h>, #include <Adafruit_GFX.h>, #include <Adafruit_SSD1306.h>",
-        "pins": "I2C Bus -> Uno/Nano: A4(SDA), A5(SCL) | Mega: 20(SDA), 21(SCL) | ESP32: GPIO 21(SDA), 22(SCL). I2C Address: 0x3C.",
-        "hardware_spec": (
-            "128x64 resolution. Construct Adafruit_SSD1306(128, 64, &Wire, -1). "
-            "Call display.begin(SSD1306_SWITCHCAPVCC, 0x3C) in setup(), then clearDisplay(), "
-            "setTextSize(), setTextColor(SSD1306_WHITE), setCursor(), println(), and display()."
-        ),
+        "name": "SSD1306 OLED Display",
+        "pins": "I2C Bus -> Uno/Nano: A4(SDA), A5(SCL) | Mega: 20(SDA), 21(SCL) | ESP32: GPIO 21(SDA), 22(SCL). 7-bit I2C Address: 0x3C.",
+        "hardware_spec": "Monochrome 128x64 pixel OLED controller, 3.3V-5V I2C, no external reset pin (-1). Supported libraries: Wire.h, Adafruit_GFX.h, Adafruit_SSD1306.h.",
     },
     "dht_sensor": {
         "keywords": ["dht", "dht11", "dht22", "humidity"],
-        "name": "DHT11 / DHT22 Sensor Spec",
-        "header": "#include <DHT.h>",
-        "pins": "Data pin -> any Digital GPIO (default D2), VCC -> 5V/3.3V, GND -> GND.",
-        "hardware_spec": "Define DHTPIN and DHTTYPE (DHT11 or DHT22). Call dht.begin() in setup(), then dht.readHumidity() and dht.readTemperature() in loop().",
+        "name": "DHT11 / DHT22 Temp & Humidity Sensor",
+        "pins": "Single-wire digital data pin (e.g., D2), VCC 3.3V-5V, GND.",
+        "hardware_spec": "Digital capacitive humidity and thermistor sensor using a single-wire timing protocol. Supported library: DHT.h (DHT11 or DHT22).",
     },
     "servo": {
         "keywords": ["servo", "motor angle", "sg90", "sweep servo"],
-        "name": "Servo Motor PWM Spec",
-        "header": "#include <Servo.h>",
-        "pins": "Signal -> PWM Digital Pin (e.g., Pin 9 on Uno/Nano), VCC -> 5V, GND -> GND.",
-        "hardware_spec": "Create Servo object, call attach(pin) in setup(), and write(angle 0-180) with delay() in loop().",
+        "name": "Standard Hobby Servo (SG90)",
+        "pins": "50 Hz PWM signal on a PWM-capable pin (e.g., D9 on Uno/Nano), 5V VCC, GND.",
+        "hardware_spec": "0-180 degree position controlled by 544-2400 us pulse width every 20 ms. Supported library: Servo.h.",
     },
 }
 
@@ -117,9 +108,8 @@ def retrieve_hardware_context(prompt_text, board_fqbn="arduino:avr:uno"):
             rag_tags.append(data["name"])
             snippet = (
                 f"--- [HARDWARE CONTEXT: {data['name']}] ---\n"
-                f"Headers: {data.get('header', '')}\n"
                 f"Pins: {data.get('pins', '')}\n"
-                f"Hardware & API Rules: {data.get('hardware_spec', '')}\n"
+                f"Hardware Specs: {data.get('hardware_spec', '')}\n"
             )
             retrieved.append(snippet)
 
