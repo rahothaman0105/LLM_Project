@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arduino AI Assistant & Edge Benchmark Engine</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+:root {
+  --bg0: #0f172a; --bg1: #1e293b; --bg2: #334155; --bg3: #475569;
+  --text1: #f8fafc; --text2: #cbd5e1; --text3: #94a3b8;
+  --blue: #38bdf8; --green: #10b981; --red: #ef4444; --yellow: #f59e0b; --teal: #2dd4bf;
+  --radius: 8px; --font-mono: 'Consolas', 'Fira Code', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg0); color: var(--text1); font-family: system-ui, -apple-system, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Topbar ── */
+.topbar { height: 48px; background: var(--bg1); border-bottom: 1px solid var(--bg2); display: flex; align-items: center; padding: 0 16px; gap: 12px; flex-shrink: 0; }
+.logo { font-weight: 800; font-size: 15px; color: var(--text1); display: flex; align-items: center; gap: 8px; }
+.logo-icon { background: var(--blue); color: var(--bg0); width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+.pill { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; background: var(--bg2); color: var(--text2); }
+.pill-green { background: rgba(16, 185, 129, .2); color: var(--green); border: 1px solid var(--green); }
+.pill-red   { background: rgba(239, 68, 68, .2);  color: var(--red);   border: 1px solid var(--red); }
+.pill-blue  { background: rgba(56, 189, 248, .2); color: var(--blue);  border: 1px solid var(--blue); }
+.spacer { flex: 1; }
+
+/* ── Tabs ── */
+.nav-tabs-custom { display: flex; gap: 6px; background: var(--bg0); padding: 3px; border-radius: var(--radius); border: 1px solid var(--bg2); }
+.nav-tab-btn { padding: 5px 14px; font-size: 12px; font-weight: 700; color: var(--text3); border-radius: 6px; cursor: pointer; border: none; background: transparent; transition: all .2s; }
+.nav-tab-btn.active { background: var(--blue); color: var(--bg0); }
+
+.tab-content-area { flex: 1; display: flex; overflow: hidden; position: relative; }
+.tab-pane-custom { flex: 1; display: none; height: 100%; width: 100%; }
+.tab-pane-custom.active { display: flex; }
+
+/* ── Workspace ── */
+.workspace { flex: 1; display: flex; width: 100%; height: 100%; overflow: hidden; }
+.chat-panel { width: 380px; min-width: 280px; max-width: 600px; background: var(--bg1); border-right: 1px solid var(--bg2); display: flex; flex-direction: column; flex-shrink: 0; }
+.panel-hdr { height: 38px; background: var(--bg1); border-bottom: 1px solid var(--bg2); padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--text2); flex-shrink: 0; }
+.messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.bubble { padding: 10px 12px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; max-width: 95%; word-wrap: break-word; }
+.bubble-user { background: var(--bg2); color: var(--text1); align-self: flex-end; }
+.bubble-ai   { background: #090d16; color: var(--text1); border: 1px solid var(--bg2); align-self: flex-start; width: 100%; }
+.chat-code { background: var(--bg0); color: var(--teal); font-family: var(--font-mono); font-size: 11.5px; padding: 8px; border-radius: 4px; margin-top: 6px; white-space: pre-wrap; overflow-x: auto; border: 1px solid var(--bg2); }
+
+/* ── Input Area ── */
+.input-area { padding: 10px; background: var(--bg1); border-top: 1px solid var(--bg2); display: flex; flex-direction: column; gap: 6px; }
+.chat-ta { width: 100%; background: var(--bg0); border: 1px solid var(--bg2); color: var(--text1); font-size: 12.5px; padding: 8px; border-radius: var(--radius); resize: none; outline: none; height: 55px; }
+.btn-send { background: var(--blue); color: var(--bg0); border: none; padding: 6px 14px; border-radius: var(--radius); font-weight: 700; cursor: pointer; }
+
+/* ── Editor ── */
+.editor-panel { flex: 1; display: flex; flex-direction: column; background: var(--bg0); overflow: hidden; }
+.portbar { background: var(--bg1); border-bottom: 1px solid var(--bg2); padding: 6px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; }
+.code-area { flex: 1; background: #050811; color: var(--green); font-family: var(--font-mono); font-size: 13px; padding: 14px; border: none; outline: none; resize: none; tab-size: 2; }
+.btn-upload { background: var(--green); color: var(--bg0); border: none; font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: var(--radius); cursor: pointer; }
+
+/* ── Serial ── */
+.serial-panel { height: 140px; background: var(--bg1); border-top: 1px solid var(--bg2); display: flex; flex-direction: column; }
+.serial-output { flex: 1; background: #050811; color: var(--teal); font-family: var(--font-mono); font-size: 11px; padding: 6px 10px; overflow-y: auto; white-space: pre-wrap; }
+
+/* ── Benchmark ── */
+.benchmark-container { flex: 1; overflow-y: auto; padding: 24px; background: var(--bg0); width: 100%; }
+.card-bench { background: var(--bg1); border: 1px solid var(--bg2); border-radius: 12px; padding: 20px; }
+.metric-val { font-size: 1.5rem; font-weight: bold; color: var(--blue); }
+.metric-label { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; }
+.code-box { background: #050811; color: var(--teal); font-family: var(--font-mono); font-size: 0.8rem; max-height: 220px; overflow-y: auto; padding: 10px; border-radius: 6px; }
+
+/* ── Auto-upload toggle ── */
+.autoup-row { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.toggle-track { display: inline-block; width: 34px; height: 18px; background: var(--bg3); border: 1px solid var(--bg2); border-radius: 99px; position: relative; cursor: pointer; transition: background .2s; }
+.toggle-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--text3); border-radius: 50%; transition: transform .2s, background .2s; }
+input:checked + .toggle-track { background: rgba(16,185,129,.25); border-color: var(--green); }
+input:checked + .toggle-track .toggle-thumb { transform: translateX(16px); background: var(--green); }
+
+/* ── Comparison Table ── */
+.comparison-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+.comparison-table th { background: var(--bg2); color: var(--text1); padding: 10px 12px; text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase; border-bottom: 2px solid var(--blue); }
+.comparison-table td { padding: 10px 12px; border-bottom: 1px solid var(--bg2); font-size: 13px; color: var(--text2); }
+.comparison-table tr:hover td { background: rgba(56, 189, 248, 0.05); }
+
+.rag-badge { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-bottom: 6px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><div class="logo-icon">⚡</div> Arduino Edge AI</div>
+  <span class="pill pill-blue">Ollama Local</span>
+  <span class="pill pill-green">HACR + Modular Engine</span>
+  <span class="pill" id="connPill">● Connecting…</span>
+  <div class="spacer"></div>
+
+  <div class="nav-tabs-custom">
+    <button class="nav-tab-btn active" onclick="switchTab('ideTab', this)">💬 AI IDE & Flasher</button>
+    <button class="nav-tab-btn" id="benchTabBtn" onclick="switchTab('benchTab', this)">⚡ Multi-Model Benchmark <span id="benchDot" class="badge bg-warning text-dark d-none">● Running</span></button>
+  </div>
+
+  <div class="spacer"></div>
+  <span style="font-size: 11px; color: var(--text3)">📍 Raspberry Pi 4</span>
+</div>
+
+<div class="tab-content-area">
+
+  <!-- TAB 1: AI IDE & Flasher -->
+  <div class="tab-pane-custom active" id="ideTab">
+    <div class="workspace">
+      <div class="chat-panel">
+        <div class="panel-hdr">
+          <span>💬 Firmware Assistant</span>
+          <button class="btn btn-sm btn-outline-secondary text-light py-0" onclick="clearChat()">Clear</button>
+        </div>
+        <div class="messages" id="msgs">
+          <div class="bubble bubble-ai">👋 Hi! I'm your offline Arduino AI Assistant running on Raspberry Pi 4.
+          <br><br>Describe prompt (*Inbuilt temp sensor*, *Blink LED*) — I'll generate clean code & auto-upload!</div>
+        </div>
+
+        <div class="input-area">
+          <div class="d-flex gap-2 align-items-center mb-1">
+            <label style="font-size:11px; color:var(--text3)">Model:</label>
+            <select class="form-select form-select-sm bg-dark text-white border-secondary" id="modelSel"></select>
+          </div>
+          
+          <div id="genStatus" class="small text-warning d-none mb-1">⚡ Generating C++ code...</div>
+
+          <textarea class="chat-ta" id="chatIn" placeholder="Describe prompt... (Enter to send)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+          
+          <div class="d-flex gap-2 align-items-center">
+            <button class="btn-send flex-grow-1" id="sendBtn" onclick="sendMsg()">▶ Send Prompt</button>
+          </div>
+
+          <!-- Auto-upload toggle -->
+          <label class="autoup-row mt-1" title="Auto-flash to Arduino right after generation">
+            <input type="checkbox" id="autoUploadToggle" checked style="opacity:0;width:0;height:0;position:absolute">
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <span style="font-size:12px; color:var(--text2)">Auto-upload code right after generation</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="editor-panel">
+        <div class="portbar">
+          <span class="fw-bold">📌 Port:</span>
+          <select class="form-select form-select-sm bg-dark text-white border-secondary" id="portSel" style="width:160px"></select>
+          <button class="btn btn-sm btn-outline-secondary text-light" onclick="loadPorts()">↻ Scan</button>
+          
+          <span class="ms-2 fw-bold">Board:</span>
+          <select class="form-select form-select-sm bg-dark text-white border-secondary" id="boardSel" style="width:160px">
+            <option value="arduino:avr:uno">Arduino Uno</option>
+            <option value="arduino:avr:nano">Arduino Nano</option>
+            <option value="arduino:avr:mega">Arduino Mega 2560</option>
+            <option value="esp32:esp32:esp32">ESP32 Dev Module</option>
+          </select>
+
+          <div class="ms-auto">
+            <button class="btn-upload" id="uploadBtn" onclick="uploadCode()">⚡ Upload to Board</button>
+          </div>
+        </div>
+
+        <textarea class="code-area" id="codeArea" spellcheck="false" placeholder="// Arduino sketch will appear here..."></textarea>
+
+        <div class="serial-panel">
+          <div class="panel-hdr" style="height:28px">
+            <span>📡 Serial Monitor</span>
+            <button class="btn btn-sm btn-outline-secondary text-light py-0" onclick="readSerial()">🔄 Read Output</button>
+          </div>
+          <div class="serial-output" id="serialOut">// Serial output logs...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Multi-Model Benchmark & Metrics -->
+  <div class="tab-pane-custom" id="benchTab">
+    <div class="benchmark-container">
+      <div class="card-bench mb-4">
+        <h4 class="fw-bold text-info mb-2">⚡ Multi-Model Comparative Analysis</h4>
+        <p class="text-secondary small mb-3">Runs models ONE BY ONE. Skips already evaluated models.</p>
+        
+        <div class="input-group mb-2">
+          <input type="text" id="benchPrompt" class="form-control bg-dark text-white border-secondary" value="Monitor inbuilt chip temperature sensor and print value to Serial every 1 second">
+          <button class="btn btn-primary fw-bold px-4" id="benchBtn" onclick="runBenchmark()">⚡ Run Benchmark</button>
+        </div>
+        <div class="mt-2 text-secondary small">
+          Presets: 
+          <button class="btn btn-sm btn-outline-info text-light py-0 me-1 fw-bold" onclick="document.getElementById('benchPrompt').value='Monitor inbuilt chip temperature sensor and print value to Serial every 1 second'">🌡️ Inbuilt Temp Sensor</button>
+          <button class="btn btn-sm btn-outline-secondary text-light py-0 me-1" onclick="document.getElementById('benchPrompt').value='Blink built-in LED on pin 13 every 1 second'">💡 Blink LED</button>
+        </div>
+      </div>
+
+      <div id="benchLoader" class="text-center my-5 d-none">
+        <div class="spinner-border text-info" style="width: 3rem; height: 3rem;" role="status"></div>
+        <h5 class="mt-3 text-info" id="benchStatusText">Evaluating models sequentially...</h5>
+      </div>
+
+      <!-- Model cards -->
+      <div id="benchResults" class="row g-4"></div>
+
+      <!-- Comparison Table -->
+      <div id="comparisonTableWrapper" class="mt-4 d-none">
+        <h5 class="fw-bold text-warning mb-3">📊 Comparison Metrics Table</h5>
+        <div class="table-responsive">
+          <table class="comparison-table" id="comparisonTable">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Gen Time (s)</th>
+                <th>Tokens/s</th>
+                <th>Compile</th>
+                <th>Iterations</th>
+                <th>SRAM (bytes)</th>
+                <th>SRAM %</th>
+                <th>Flash (bytes)</th>
+                <th>Flash %</th>
+              </tr>
+            </thead>
+            <tbody id="compTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let history = [];
+let availableModelsList = [];
+let cachedBenchmarkResults = {};
+let currentActivePrompt = '';
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll('.tab-pane-custom').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  btn.classList.add('active');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  checkHealth();
+  loadBoards();
+  loadModels();
+  loadPorts();
+});
+
+async function checkHealth() {
+  try {
+    await fetch('/api/models');
+    document.getElementById('connPill').textContent = '● Connected';
+    document.getElementById('connPill').className = 'pill pill-green';
+  } catch {
+    document.getElementById('connPill').textContent = '● Offline';
+    document.getElementById('connPill').className = 'pill pill-red';
+  }
+}
+
+async function loadBoards() {
+  const sel = document.getElementById('boardSel');
+  try {
+    const res = await fetch('/api/boards');
+    const data = await res.json();
+    if (data.boards && data.boards.length > 0) {
+      sel.innerHTML = '';
+      data.boards.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.fqbn; opt.textContent = b.name;
+        sel.appendChild(opt);
+      });
+    }
+  } catch {}
+}
+
+async function loadModels() {
+  const sel = document.getElementById('modelSel');
+  try {
+    const res = await fetch('/api/models');
+    const data = await res.json();
+    sel.innerHTML = '';
+    availableModelsList = data.models || ["qwen:1.5b", "qwen:0.5b"];
+    availableModelsList.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m; opt.textContent = m;
+      sel.appendChild(opt);
+    });
+  } catch {
+    availableModelsList = ["qwen:1.5b", "qwen:0.5b"];
+    sel.innerHTML = '<option value="qwen:1.5b">qwen:1.5b</option><option value="qwen:0.5b">qwen:0.5b</option>';
+  }
+}
+
+async function loadPorts() {
+  const sel = document.getElementById('portSel');
+  try {
+    const res = await fetch('/api/ports');
+    const data = await res.json();
+    sel.innerHTML = '';
+    data.ports.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p; opt.textContent = p;
+      sel.appendChild(opt);
+    });
+  } catch {
+    sel.innerHTML = '<option value="/dev/ttyACM0">/dev/ttyACM0</option>';
+  }
+}
+
+function extractCode(text) {
+  if (!text) return "";
+  let code = text;
+  if (text.includes('```cpp')) code = text.split('```cpp')[1].split('```')[0].trim();
+  else if (text.includes('```arduino')) code = text.split('```arduino')[1].split('```')[0].trim();
+  else if (text.includes('```c++')) code = text.split('```c++')[1].split('```')[0].trim();
+  else if (text.includes('```c')) code = text.split('```c')[1].split('```')[0].trim();
+  else if (text.includes('```ino')) code = text.split('```ino')[1].split('```')[0].trim();
+  else if (text.includes('```')) code = text.split('```')[1].split('```')[0].trim();
+
+  const lines = code.split('\n');
+  if (lines.length > 0 && ['cpp','arduino','c++','c','ino'].includes(lines[0].trim().toLowerCase())) {
+    code = lines.slice(1).join('\n').trim();
+  }
+  return code;
+}
+
+async function sendMsg() {
+  const ta = document.getElementById('chatIn');
+  const txt = ta.value.trim();
+  if (!txt) return;
+  ta.value = '';
+
+  addMsg('user', esc(txt));
+  history.push({ role: 'user', content: txt });
+
+  const btn = document.getElementById('sendBtn');
+  const genStatus = document.getElementById('genStatus');
+  btn.disabled = true;
+  genStatus.classList.remove('d-none');
+
+  const selectedModel = document.getElementById('modelSel').value || "qwen:1.5b";
+  const startTime = Date.now();
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: selectedModel,
+        messages: history,
+        board: document.getElementById('boardSel').value
+      })
+    });
+
+    const bubble = addMsg('ai', '<span class="text-secondary">Generating C++ code...</span>');
+    let full = '';
+    let ragActiveTags = [];
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = decoder.decode(value).split('\n');
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = line.slice(6).trim();
+        if (payload === '[DONE]') break;
+        try {
+          const j = JSON.parse(payload);
+          if (j.rag_tags) {
+            ragActiveTags = j.rag_tags;
+          }
+          if (j.message?.content) {
+            full += j.message.content;
+            let ragBadgeHtml = ragActiveTags.length > 0 ? `<div class="rag-badge">📚 Offline RAG Active: ${ragActiveTags.join(', ')}</div><br>` : '';
+            bubble.innerHTML = ragBadgeHtml + renderStreamMd(full);
+            const msgs = document.getElementById('msgs');
+            msgs.scrollTop = msgs.scrollHeight;
+          }
+        } catch {}
+      }
+    }
+
+    const genTimeSec = ((Date.now() - startTime) / 1000).toFixed(2);
+    history.push({ role: 'assistant', content: full });
+    const code = extractCode(full);
+
+    if (code) {
+      document.getElementById('codeArea').value = code;
+
+      const autoOn = document.getElementById('autoUploadToggle').checked;
+      const port = document.getElementById('portSel').value;
+      if (autoOn && port) {
+        addMsg('ai', '🔄 Auto-uploading generated code to board...');
+        await autoUpload(code, port);
+      }
+    }
+
+    document.getElementById('benchPrompt').value = txt;
+
+  } catch (e) {
+    addMsg('ai', '❌ Connection error.');
+  } finally {
+    btn.disabled = false;
+    genStatus.classList.add('d-none');
+  }
+}
+
+async function autoUpload(code, port) {
+  const board = document.getElementById('boardSel').value;
+  try {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, port, board })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      addMsg('ai', `✅ Upload Succeeded to ${port}!`);
+    } else {
+      addMsg('ai', `⚠️ Upload Failed: ${esc(data.error || 'Check board connection')}`);
+    }
+  } catch (e) {
+    addMsg('ai', `❌ Upload request error: ${e.message}`);
+  }
+}
+
+async function runBenchmark() {
+  const prompt = document.getElementById('benchPrompt').value.trim();
+  if (!prompt) return;
+
+  if (currentActivePrompt !== prompt) {
+    currentActivePrompt = prompt;
+    cachedBenchmarkResults = {};
+  }
+
+  const loader = document.getElementById('benchLoader');
+  const grid = document.getElementById('benchResults');
+  const benchDot = document.getElementById('benchDot');
+  const tableWrapper = document.getElementById('comparisonTableWrapper');
+  const tableBody = document.getElementById('compTableBody');
+
+  loader.classList.remove('d-none');
+  benchDot.classList.remove('d-none');
+  grid.innerHTML = '';
+  tableBody.innerHTML = '';
+  tableWrapper.classList.add('d-none');
+
+  const board = document.getElementById('boardSel').value;
+  const modelsToRun = availableModelsList.filter(m => !cachedBenchmarkResults[m]);
+
+  if (modelsToRun.length === 0) {
+    document.getElementById('benchStatusText').textContent = "All models already evaluated! Displaying metrics...";
+  }
+
+  for (const model of modelsToRun) {
+    document.getElementById('benchStatusText').textContent = `Evaluating un-executed model: ${model}...`;
+    try {
+      const res = await fetch('/api/compare_single', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, prompt, board })
+      });
+      const data = await res.json();
+      if (data.success && data.result) {
+        cachedBenchmarkResults[model] = data.result;
+      }
+    } catch (e) {
+      console.error(`Failed evaluating ${model}:`, e);
+    }
+  }
+
+  loader.classList.add('d-none');
+  benchDot.classList.add('d-none');
+
+  const finalResults = availableModelsList.map(m => cachedBenchmarkResults[m]).filter(Boolean);
+
+  finalResults.forEach(item => {
+    const badge = item.compile_success 
+      ? `<span class="badge bg-success px-3 py-2">✅ PASSED</span>`
+      : `<span class="badge bg-danger px-3 py-2">❌ FAILED</span>`;
+
+    const ragBadge = item.rag_tags && item.rag_tags.length > 0 
+      ? `<div class="rag-badge mb-2">📚 RAG Context: ${item.rag_tags.join(', ')}</div>` 
+      : '';
+
+    const sramPctVal = (item.sram_pct !== undefined && item.sram_pct !== null && item.sram_pct !== "N/A") ? item.sram_pct : "0";
+    const flashPctVal = (item.flash_pct !== undefined && item.flash_pct !== null && item.flash_pct !== "N/A") ? item.flash_pct : "0";
+
+    const card = `
+      <div class="col-md-6">
+        <div class="card-bench shadow h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold text-warning m-0">🧠 ${item.model}</h5>
+            ${badge}
+          </div>
+          ${ragBadge}
+          <hr class="border-secondary mt-1">
+          
+          <div class="row text-center mb-3">
+            <div class="col-3">
+              <div class="metric-val">${item.gen_time_sec || 0}s</div>
+              <div class="metric-label">Gen Time</div>
+            </div>
+            <div class="col-3">
+              <div class="metric-val">${item.tokens_per_sec || 0}</div>
+              <div class="metric-label">Tokens/s</div>
+            </div>
+            <div class="col-3">
+              <div class="metric-val">1</div>
+              <div class="metric-label">Iterations</div>
+            </div>
+            <div class="col-3">
+              <div class="metric-val text-info">${sramPctVal}%</div>
+              <div class="metric-label">SRAM</div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between text-secondary small mb-1">
+              <span>Flash Storage (${item.flash_bytes !== undefined ? item.flash_bytes : 0} B)</span>
+              <span>${flashPctVal}%</span>
+            </div>
+            <div class="progress" style="height: 6px;">
+              <div class="progress-bar bg-info" style="width: ${flashPctVal}%"></div>
+            </div>
+          </div>
+
+          <h6 class="text-secondary small">Generated C++ Code:</h6>
+          <pre class="code-box"><code>${esc(item.code || item.error || '')}</code></pre>
+        </div>
+      </div>
+    `;
+    grid.innerHTML += card;
+
+    const row = `
+      <tr>
+        <td class="fw-bold text-warning">${item.model}</td>
+        <td>${item.gen_time_sec || 'N/A'}</td>
+        <td>${item.tokens_per_sec || 'N/A'}</td>
+        <td>${item.compile_success ? '✅' : '❌'}</td>
+        <td>1</td>
+        <td>${item.sram_bytes !== undefined ? item.sram_bytes : 'N/A'}</td>
+        <td>${sramPctVal}%</td>
+        <td>${item.flash_bytes !== undefined ? item.flash_bytes : 'N/A'}</td>
+        <td>${flashPctVal}%</td>
+      </tr>
+    `;
+    tableBody.innerHTML += row;
+  });
+
+  tableWrapper.classList.remove('d-none');
+}
+
+function addMsg(role, html) {
+  const div = document.createElement('div');
+  div.className = `bubble bubble-${role === 'user' ? 'user' : 'ai'}`;
+  div.innerHTML = html;
+  const msgs = document.getElementById('msgs');
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function renderStreamMd(text) {
+  let s = esc(text);
+  s = s.replace(/```(?:cpp|arduino|c\+\+|ino|c)?\n?([\s\S]*?)```/g, (_m, code) => {
+    return `<pre class="chat-code"><code>${code}</code></pre>`;
+  });
+  s = s.replace(/`([^`\n]+)`/g, '<code style="background:var(--bg2);padding:1px 4px;border-radius:3px">$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return s.replace(/\n/g, '<br>');
+}
+
+function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+async function uploadCode() {
+  const code = document.getElementById('codeArea').value.trim();
+  const port = document.getElementById('portSel').value;
+  const board = document.getElementById('boardSel').value;
+  if (!code) return alert('No code in editor!');
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = true; btn.textContent = '⏳ Uploading…';
+  try {
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, port, board })
+    });
+    const data = await res.json();
+    if (data.success) alert(`✅ Upload Succeeded to ${port}!`);
+    else alert(`❌ Upload Failed: ${data.error}`);
+  } catch (e) {
+    alert(`Error: ${e.message}`);
+  } finally {
+    btn.disabled = false; btn.textContent = '⚡ Upload to Board';
+  }
+}
+
+async function readSerial() {
+  const port = document.getElementById('portSel').value;
+  try {
+    const res = await fetch('/api/serial/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ port, baud: 9600 })
+    });
+    const data = await res.json();
+    document.getElementById('serialOut').textContent = data.success ? data.data : `Error: ${data.error}`;
+  } catch (e) {
+    document.getElementById('serialOut').textContent = `Error: ${e.message}`;
+  }
+}
+
+function clearChat() { history = []; document.getElementById('msgs').innerHTML = ''; }
+</script>
+</body>
+</html>
